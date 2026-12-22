@@ -1,0 +1,20 @@
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Be+Vietnam+Pro:wght@400;500;700&display=swap");
+:root{--bg:#eeeaff;--card:#fff;--ink:#1b1240;--mute:#5d5485;--line:#1b1240;--main:#5b2eff;--main-d:#4318d1;--ok:#087a55;--okbg:#c9f7e3;--bad:#c4164f;--badbg:#ffdbe6;--hl:#c8ff3d;--red:#c4164f;--shadow:#1b1240}
+@media(prefers-color-scheme:dark){:root{--bg:#140d2e;--card:#221848;--ink:#f3f0ff;--mute:#b4abdc;--line:#6c5cb0;--main:#a58bff;--main-d:#c8ff3d;--ok:#5ef0b4;--okbg:#103d30;--bad:#ff85ab;--badbg:#4a1730;--hl:#c8ff3d;--red:#ff85ab;--shadow:#070314}}
+body{font-family:"Be Vietnam Pro",system-ui,sans-serif;background:var(--bg) radial-gradient(color-mix(in srgb,var(--main) 22%,transparent) 1.5px,transparent 1.5px);background-size:22px 22px}
+h1,h2,.brand{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;line-height:1.15}
+h1{display:block;font-size:2.1rem;color:#1b1240;background:var(--hl);border:2px solid #1b1240;border-radius:28px 6px 28px 6px;box-shadow:6px 6px 0 var(--shadow);padding:18px 20px;transform:rotate(-1deg)}
+.card,.box{background:var(--card);border:2px solid var(--line);border-radius:22px 6px 22px 6px;box-shadow:6px 6px 0 var(--shadow);margin-bottom:20px}
+button{border:2px solid var(--line);border-radius:999px;box-shadow:3px 3px 0 var(--shadow);font-weight:700;color:var(--card);background:var(--main)}
+button.ghost,button.alt{background:var(--card);color:var(--ink);border-color:var(--line)}
+button:active{transform:translate(3px,3px);box-shadow:none}
+input[type=text],input[type=number],input[type=password],input:not([type]),textarea,select{border:2px solid var(--line);border-radius:12px}
+:focus-visible{outline:3px solid var(--main);outline-offset:3px}
+.opt,label.ans{border:2px solid var(--line);border-radius:14px;padding:10px 12px}
+.opt.sel,label.ans:has(input:checked){background:color-mix(in srgb,var(--main) 16%,var(--card))}
+.opt.ok,label.ans.ok{background:var(--okbg);border-color:var(--ok)}
+.opt.bad,label.ans.bad{background:var(--badbg);border-color:var(--bad)}
+.ans input[type=radio]{border:2px solid var(--line)}
+.bar,#clock{position:sticky;top:8px;z-index:5;background:var(--hl);color:#1b1240;border:2px solid #1b1240;border-radius:999px;padding:8px 18px;margin-bottom:16px}
+#clock:empty{display:none}
+a{color:var(--main-d);font-weight:700}

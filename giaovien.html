@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trang giáo viên</title>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eaf2fb;--card:#fff;--ink:#132a4c;--line:#b9d0ea;--main:#1f4fbf;--red:#c92a2a;--ok:#16794a}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1829;--card:#172640;--ink:#e8f0fc;--line:#304a72;--main:#7ca6ff;--red:#ff8787;--ok:#51cf8a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Lexend,system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:16px 16px 60px}
+h1{font-size:1.5rem;border-bottom:3px double var(--red);padding-bottom:6px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin:12px 0}
+input,textarea,select{font:inherit;width:100%;padding:10px;margin:5px 0;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+button{font:inherit;font-weight:600;padding:10px 16px;margin:6px 6px 0 0;border:2px solid var(--main);border-radius:6px;background:var(--main);color:var(--card);cursor:pointer}
+button.alt{background:none;color:var(--main)}
+.ans{display:flex;align-items:center;gap:10px;margin:6px 0;cursor:pointer}
+.ans input[type=radio]{appearance:none;flex:none;width:34px;height:34px;padding:0;border-radius:50%;display:grid;place-content:center;cursor:pointer}
+.ans input[type=radio]::before{content:attr(data-l);font-weight:600}
+.ans input:checked{background:var(--main);border-color:var(--main);color:var(--card)}
+.ans input:focus-visible{outline:3px solid var(--red)}
+.ans.ok{color:var(--ok);font-weight:600}.ans.bad{color:var(--red)}
+#clock{position:sticky;top:0;background:var(--bg);padding:8px 0;font-weight:600;color:var(--red)}
+#msg{color:var(--red);min-height:1.6em}
+</style><link rel="stylesheet" href="theme.css">
+</head><body><main>
+<h1>Trang giáo viên</h1>
+<p id="msg" role="status"></p>
+<div id="app"></div>
+</main>
+<script>
+const $=s=>document.querySelector(s), app=$("#app"), L="ABCD";
+const esc=t=>String(t).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+let me=JSON.parse(sessionStorage.getItem("me_gv")||"null"), timer;
+const say=t=>{$("#msg").textContent=t;if(t)scrollTo(0,0)};
+async function api(action,d={}){
+  const r=await fetch("/.netlify/functions/lop",{method:"POST",body:JSON.stringify({action,token:me?.token,...d})});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401&&me){me=null;sessionStorage.removeItem("me_gv");login()}
+  if(!r.ok)throw new Error(j.error||"Máy chủ đang lỗi, thử lại sau.");
+  return j;
+}
+const on=(sel,fn)=>$(sel).onclick=async e=>{const b=e.currentTarget;b.disabled=true;say("");try{await fn()}catch(x){say(x.message)}b.disabled=false};
+function login(){
+  app.innerHTML=`<div class="box"><input id="u" placeholder="Tên đăng nhập" autocomplete="username">
+<input id="p" type="password" placeholder="Mật khẩu (từ 6 ký tự)">
+<button id="in">Đăng nhập</button>
+<details><summary>Chưa có tài khoản?</summary>
+<input id="n" placeholder="Họ và tên"><input id="tc" placeholder="Mã giáo viên">
+<button id="reg" class="alt">Tạo tài khoản</button></details></div>`;
+  const go=async a=>{me=await api(a,{user:$("#u").value,pass:$("#p").value,name:$("#n").value,role:"gv",teacherCode:$("#tc")?.value});if(me.role!=="gv"){me=null;throw new Error("Tài khoản này không dùng được ở trang này.")}sessionStorage.setItem("me_gv",JSON.stringify(me));home()};
+  on("#in",()=>go("login"));on("#reg",()=>go("register"));
+}
+function home(){
+  clearInterval(timer);
+  const head=`<p>Xin chào ${esc(me.name)} (${me.role==="gv"?"giáo viên":"học sinh"}) <button class="alt" id="out">Đăng xuất</button></p>`;
+  teacher(head);
+  on("#out",()=>{me=null;sessionStorage.removeItem("me_gv");login()});
+}
+function addQ(q={}){
+  const d=document.createElement("div"),n="c"+Math.random();d.className="box q";
+  const radio=(name,v,l,on)=>`<input type="radio" name="${name}" value="${v}" data-l="${l}" aria-label="${l}" ${on?"checked":""}>`;
+  d.innerHTML=`<select><option value="mc">Nhiều lựa chọn</option><option value="tf">Đúng / Sai</option><option value="sa">Trả lời ngắn</option></select><textarea rows="2" placeholder="Nội dung câu hỏi">${esc(q.q||"")}</textarea><div class="body"></div><button class="alt">Xóa câu</button>`;
+  const sel=d.querySelector("select"),body=d.querySelector(".body");sel.value=q.t||"mc";
+  const draw=c=>{const t=sel.value;
+    body.innerHTML=t==="sa"?`<input class="s" placeholder="Đáp án đúng" value="${esc(c??"")}">`:
+    [0,1,2,3].map(i=>`<div class="ans">${t==="mc"?radio(n,i,L[i],c===i):""}<input class="t" placeholder="${t==="mc"?"Đáp án "+L[i]:"Ý "+"abcd"[i]}" value="${esc(q.a?.[i]||"")}">${t==="tf"?radio(n+i,1,"Đ",c?.[i]===true)+radio(n+i,0,"S",c?.[i]===false):""}</div>`).join("")};
+  draw(q.c);sel.onchange=()=>{q.a=[...body.querySelectorAll(".t")].map(i=>i.value);draw()};
+  d.querySelector("button").onclick=()=>d.remove();$("#qs").append(d);
+}
+function readQ(d){
+  const t=d.querySelector("select").value,v=e=>e?+e.value:null;
+  const c=t==="sa"?d.querySelector(".s").value:t==="mc"?v(d.querySelector(".body :checked")):
+    [...d.querySelectorAll(".body .ans")].map(r=>{const x=v(r.querySelector(":checked"));return x===null?null:!!x});
+  return {t,q:d.querySelector("textarea").value,a:[...d.querySelectorAll(".t")].map(i=>i.value),c};
+}
+function teacher(head){
+  app.innerHTML=head+`<div class="box"><input id="title" placeholder="Tên đề"><label>Thời gian (phút)<input id="min" type="number" value="15" min="1" max="180"></label></div>
+<details class="box"><summary>Soạn nhanh bằng AI từ nội dung bài học</summary><textarea id="src" rows="5" placeholder="Dán ít nhất 300 ký tự"></textarea><button id="ai">Soạn 10 câu</button></details>
+<p>Chọn dạng câu, rồi tích đáp án đúng (A–D, hoặc Đ/S cho từng ý).</p><div id="qs"></div>
+<button id="add" class="alt">Thêm câu</button><button id="save">Giao đề</button>
+<div class="box"><button id="list" class="alt">Xem đề đã giao và điểm</button><div id="mine"></div></div>`;
+  addQ();on("#add",()=>addQ());
+  on("#ai",async()=>{
+    say("Đang soạn câu hỏi...");
+    let dev=localStorage.getItem("lop_dev");if(!dev){dev=crypto.randomUUID();localStorage.setItem("lop_dev",dev)}
+    let code="";try{code=JSON.parse(localStorage.getItem("mh_code"))||""}catch{}
+    const r=await fetch("/.netlify/functions/generate",{method:"POST",body:JSON.stringify({text:$("#src").value,count:10,deviceId:dev,session:crypto.randomUUID(),code})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error);
+    document.querySelectorAll(".q").forEach(d=>{if(!d.querySelector("textarea").value.trim())d.remove()});
+    j.questions.forEach(addQ);say("Đã soạn xong. Hãy kiểm tra lại đáp án trước khi giao.");
+  });
+  on("#save",async()=>{
+    const questions=[...document.querySelectorAll(".q")].map(readQ);
+    const {code}=await api("create",{title:$("#title").value,minutes:$("#min").value,questions});
+    teacher(head);$("#mine").innerHTML=`<p>Đã giao đề. Mã đề: <b>${code}</b><br>Link cho học sinh: ${esc(new URL("hocsinh.html",location.href).href)}?de=${code}</p>`;
+    on("#out",()=>{me=null;sessionStorage.removeItem("me_gv");login()});
+  });
+  on("#list",async()=>{
+    const {exams}=await api("mine");
+    $("#mine").innerHTML=exams.map(e=>`<p><b>${esc(e.title)}</b>, mã ${e.code}, ${e.count} câu <button class="alt" data-c="${e.code}">Xem điểm</button></p><div id="r${e.code}"></div>`).join("")||"Chưa có đề nào. Soạn câu hỏi ở trên rồi bấm Giao đề.";
+    document.querySelectorAll("[data-c]").forEach(b=>b.onclick=async()=>{try{
+      const {results}=await api("results",{code:b.dataset.c});
+      $("#r"+b.dataset.c).innerHTML=results.map(r=>`<div>${esc(r.name)} (${esc(r.user)}): ${(r.score/r.total*10).toFixed(2)} điểm${r.late?", nộp trễ":""}</div>`).join("")||"Chưa có học sinh nộp bài.";
+    }catch(x){say(x.message)}});
+  });
+}
+me?home():login();
+</script></body></html>

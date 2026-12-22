@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phòng thi học sinh</title>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eaf2fb;--card:#fff;--ink:#132a4c;--line:#b9d0ea;--main:#1f4fbf;--red:#c92a2a;--ok:#16794a}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1829;--card:#172640;--ink:#e8f0fc;--line:#304a72;--main:#7ca6ff;--red:#ff8787;--ok:#51cf8a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Lexend,system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:16px 16px 60px}
+h1{font-size:1.5rem;border-bottom:3px double var(--red);padding-bottom:6px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin:12px 0}
+input,textarea,select{font:inherit;width:100%;padding:10px;margin:5px 0;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+button{font:inherit;font-weight:600;padding:10px 16px;margin:6px 6px 0 0;border:2px solid var(--main);border-radius:6px;background:var(--main);color:var(--card);cursor:pointer}
+button.alt{background:none;color:var(--main)}
+.ans{display:flex;align-items:center;gap:10px;margin:6px 0;cursor:pointer}
+.ans input[type=radio]{appearance:none;flex:none;width:34px;height:34px;padding:0;border-radius:50%;display:grid;place-content:center;cursor:pointer}
+.ans input[type=radio]::before{content:attr(data-l);font-weight:600}
+.ans input:checked{background:var(--main);border-color:var(--main);color:var(--card)}
+.ans input:focus-visible{outline:3px solid var(--red)}
+.ans.ok{color:var(--ok);font-weight:600}.ans.bad{color:var(--red)}
+#clock{position:sticky;top:0;background:var(--bg);padding:8px 0;font-weight:600;color:var(--red)}
+#msg{color:var(--red);min-height:1.6em}
+</style><link rel="stylesheet" href="theme.css">
+</head><body><main>
+<h1>Phòng thi học sinh</h1>
+<p id="msg" role="status"></p>
+<div id="app"></div>
+</main>
+<script>
+const $=s=>document.querySelector(s), app=$("#app"), L="ABCD";
+const esc=t=>String(t).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+let me=JSON.parse(sessionStorage.getItem("me_hs")||"null"), timer;
+const say=t=>{$("#msg").textContent=t;if(t)scrollTo(0,0)};
+async function api(action,d={}){
+  const r=await fetch("/.netlify/functions/lop",{method:"POST",body:JSON.stringify({action,token:me?.token,...d})});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401&&me){me=null;sessionStorage.removeItem("me_hs");login()}
+  if(!r.ok)throw new Error(j.error||"Máy chủ đang lỗi, thử lại sau.");
+  return j;
+}
+const on=(sel,fn)=>$(sel).onclick=async e=>{const b=e.currentTarget;b.disabled=true;say("");try{await fn()}catch(x){say(x.message)}b.disabled=false};
+function login(){
+  app.innerHTML=`<div class="box"><input id="u" placeholder="Tên đăng nhập" autocomplete="username">
+<input id="p" type="password" placeholder="Mật khẩu (từ 6 ký tự)">
+<button id="in">Đăng nhập</button>
+<details><summary>Chưa có tài khoản?</summary>
+<input id="n" placeholder="Họ và tên"><button id="reg" class="alt">Tạo tài khoản</button></details></div>`;
+  const go=async a=>{me=await api(a,{user:$("#u").value,pass:$("#p").value,name:$("#n").value,role:"hs",teacherCode:$("#tc")?.value});if(me.role!=="hs"){me=null;throw new Error("Tài khoản này không dùng được ở trang này.")}sessionStorage.setItem("me_hs",JSON.stringify(me));home()};
+  on("#in",()=>go("login"));on("#reg",()=>go("register"));
+}
+function home(){
+  clearInterval(timer);
+  const head=`<p>Xin chào ${esc(me.name)} (học sinh) <button class="alt" id="out">Đăng xuất</button></p>`;
+  const code=new URLSearchParams(location.search).get("de");
+  app.innerHTML=head+`<div class="box">${code?'<button id="open">Vào làm bài</button>':"Hãy mở link đề thi mà giáo viên gửi cho bạn."}</div>`;
+  if(code)on("#open",()=>take(code));
+  on("#out",()=>{me=null;sessionStorage.removeItem("me_hs");login()});
+}
+async function take(code){
+  const ex=await api("open",{code}),end=Date.now()+ex.left*1000;
+  const pick=(n,v,l)=>`<input type="radio" name="${n}" value="${v}" data-l="${l}" aria-label="${l}">`;
+  const body=(q,i)=>q.t==="sa"?`<input name="q${i}" placeholder="Nhập câu trả lời">`:q.a.map((t,j)=>q.t==="tf"?`<div class="ans"><span style="flex:1">${"abcd"[j]}) ${esc(t)}</span>${pick(`q${i}_${j}`,1,"Đ")}${pick(`q${i}_${j}`,0,"S")}</div>`:`<label class="ans">${pick("q"+i,j,L[j])}<span>${esc(t)}</span></label>`).join("");
+  app.innerHTML=`<h2>${esc(ex.title)}</h2><div id="clock"></div>`+ex.questions.map((q,i)=>`<div class="box"><b>Câu ${i+1}.</b> ${esc(q.q)}${body(q,i)}<p class="kq"></p></div>`).join("")+`<button id="send">Nộp bài</button>`;
+  const val=n=>{const c=$(`[name=${n}]:checked`);return c?+c.value:null};
+  let sending=false;
+  const submit=async()=>{
+    if(sending)return;sending=true;
+    const picks=ex.questions.map((q,i)=>q.t==="sa"?$(`[name=q${i}]`).value:q.t==="tf"?[0,1,2,3].map(j=>{const v=val(`q${i}_${j}`);return v===null?null:!!v}):val("q"+i));
+    try{
+      const r=await api("submit",{code,picks});clearInterval(timer);
+      document.querySelectorAll("#app input").forEach(e=>e.disabled=true);
+      document.querySelectorAll("#app .box").forEach((b,i)=>{const q=ex.questions[i],k=r.key[i];
+        if(q.t==="sa")b.querySelector(".kq").textContent="Đáp án đúng: "+k;
+        else if(q.t==="tf")b.querySelector(".kq").textContent="Đáp án: "+k.map((v,j)=>"abcd"[j]+(v?" Đúng":" Sai")).join(", ");
+        else b.querySelectorAll(".ans").forEach((a,j)=>{if(j===k)a.classList.add("ok");else if(j===r.picks[i])a.classList.add("bad")})});
+      $("#send").remove();$("#clock").textContent=`Kết quả: ${(r.score/r.total*10).toFixed(2)} điểm`;scrollTo(0,0);
+    }catch(x){sending=false;say(x.message)}
+  };
+  on("#send",submit);
+  const tick=()=>{const s=Math.max(0,Math.round((end-Date.now())/1000));$("#clock").textContent=`Còn ${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;if(!s){clearInterval(timer);submit()}};
+  timer=setInterval(tick,1000);tick();
+}
+me?home():login();
+</script></body></html>
